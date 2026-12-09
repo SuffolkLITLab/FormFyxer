@@ -41,6 +41,31 @@ class TestLitExplorerPdfLabeling(unittest.TestCase):
             mock_client.chat.completions.create.call_args.kwargs["model"], "gpt-4o-mini"
         )
 
+        params = mock_client.chat.completions.create.call_args.kwargs
+        self.assertIn("temperature", params)
+        self.assertIn("max_tokens", params)
+
+    @patch("formfyxer.lit_explorer.OpenAI")
+    def test_reasoning_models_receive_supported_completion_parameters(
+        self, mock_openai
+    ):
+        create = mock_openai.return_value.chat.completions.create
+        create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content='{"ok": true}'))]
+        )
+        for model in ("gpt-5-nano", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"):
+            with self.subTest(model=model):
+                result = text_complete(
+                    "Return JSON", api_key="sk-test", model=model, max_tokens=15000
+                )
+                self.assertEqual(result, {"ok": True})
+                params = create.call_args.kwargs
+                self.assertEqual(params["model"], model)
+                self.assertEqual(params["max_completion_tokens"], 75000)
+                self.assertEqual(params["response_format"], {"type": "json_object"})
+                self.assertNotIn("max_tokens", params)
+                self.assertNotIn("temperature", params)
+
     @patch("formfyxer.lit_explorer.text_complete")
     @patch(
         "formfyxer.lit_explorer._load_prompt", return_value="Respond with JSON only."
