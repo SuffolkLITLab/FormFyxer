@@ -1360,7 +1360,7 @@ def text_complete(
         user_message (Optional[str]): The user message/question. If None, system_message is used as the prompt.
         max_tokens (int, optional): The number of tokens to generate. Defaults to 500.
         creds (Optional[OpenAiCreds], optional): The credentials to use. Defaults to None.
-        temperature (float, optional): The temperature to use. Defaults to 0. Note: Not supported by GPT-5 family models.
+        temperature (float, optional): The temperature to use. Defaults to 0. Note: Omitted for GPT-5 and GPT-6 family models.
         api_key (Optional[str], optional): Explicit API key to use. Defaults to None.
         model (str, optional): The model to use. Defaults to "gpt-5-nano".
         openai_base_url (Optional[str], optional): OpenAI-compatible base URL override.
@@ -1404,19 +1404,14 @@ def text_complete(
         if user_message:
             messages.append({"role": "user", "content": user_message})
 
-        # GPT-5 family models use different parameters
         completion_params: Dict[str, Any] = {
             "model": model,
             "messages": messages,
         }
 
-        # GPT-5 models use max_completion_tokens instead of max_tokens and need more tokens due to reasoning
-        if model.startswith("gpt-5"):
-            # Increase tokens for GPT-5 models but respect the 128K completion token limit
-            requested_tokens = min(
-                max_tokens * 5, 128000
-            )  # 5x multiplier but capped at 128K
-            completion_params["max_completion_tokens"] = requested_tokens
+        if model.startswith(("gpt-5", "gpt-6")):
+            # Leave room for reasoning tokens within the completion limit.
+            completion_params["max_completion_tokens"] = min(max_tokens * 5, 128000)
         else:
             completion_params["max_tokens"] = max_tokens
             completion_params["temperature"] = temperature
